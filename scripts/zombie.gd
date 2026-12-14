@@ -7,7 +7,7 @@ extends CharacterBody3D
 signal touched_player(zombie: Zombie)
 
 const MAX_PLAYBACK := 2.2
-const BASE_SPEED := 1.5
+const BASE_SPEED := 0.9
 
 var answer := ""
 var correct := false
@@ -58,7 +58,7 @@ func _ready() -> void:
 			_anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	# 동작이 빨리 돌아 어색해지지 않게 이동 속도를 발 속도에 맞춘다 (ZombieLook.MaxMoveSpeed)
 	speed = minf((BASE_SPEED + speed_bonus) * kind.speed, kind.anim * MAX_PLAYBACK)
-	speed = maxf(speed, 0.4)
+	speed = maxf(speed, 0.3)
 	_anim.play(kind.move)
 	_anim.speed_scale = speed / kind.anim
 	_anim.seek(randf() * _anim.current_animation_length, true)

@@ -848,7 +848,7 @@ func _next_question() -> void:
 		z.target = player
 		z.kind = _zombie_kind()
 		_announce(z.kind)
-		z.speed_bonus = current * 0.05
+		z.speed_bonus = current * 0.03
 		z.touched_player.connect(_on_zombie_touch)
 		world.add_child(z)
 		z.global_position = p + Vector3(0, 0.1, 0)
