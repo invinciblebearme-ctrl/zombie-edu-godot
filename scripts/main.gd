@@ -15,8 +15,8 @@ const WRONG_PENALTY := 10
 const FIRE_LOCK := 1.2
 const ASSIST_PX := 90.0
 
-var font: SystemFont
-var bold: SystemFont
+var font: Font
+var bold: Font
 var world: Node3D
 var env_root: Node3D
 var arena := 17.0
@@ -82,11 +82,16 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	demo = "--demo" in OS.get_cmdline_user_args()
 	randomize()
-	font = SystemFont.new()
-	font.font_names = PackedStringArray(["Apple SD Gothic Neo", "Noto Sans CJK KR", "Malgun Gothic", "sans-serif"])
-	bold = SystemFont.new()
-	bold.font_names = font.font_names
-	bold.font_weight = 800
+	# 웹에는 시스템 글꼴이 없으니 한글 글꼴(Noto Sans KR, 굵기 가변)을 함께 넣는다
+	var base: FontFile = load("res://assets/fonts/NotoSansKR.ttf")
+	var regular := FontVariation.new()
+	regular.base_font = base
+	regular.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 500}
+	font = regular
+	var heavy := FontVariation.new()
+	heavy.base_font = base
+	heavy.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}
+	bold = heavy
 	bank = Questions.load_file(QUESTION_FILE)
 	themes = JSON.parse_string(FileAccess.get_file_as_string(THEME_FILE))
 	for arg in OS.get_cmdline_user_args():
@@ -267,6 +272,12 @@ func _build_graveyard() -> void:
 	env.fog_density = 0.012
 	env.glow_enabled = true
 	env.ssao_enabled = true
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		# 웹(호환 렌더러)에서는 하늘 주변광·안개가 훨씬 밝게 나와서 직접 어둡게 맞춘다
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.3, 0.28, 0.42)
+		env.ambient_light_energy = 0.8
+		env.fog_enabled = false
 	var we := WorldEnvironment.new()
 	we.environment = env
 	env_root.add_child(we)
