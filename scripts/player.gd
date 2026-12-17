@@ -6,6 +6,7 @@ extends CharacterBody3D
 var speed := 5.0
 var aim_point := Vector3.FORWARD
 var enabled := true
+var touch_move := Vector3.ZERO  # 터치 조이스틱 (길이 0~1)
 var muzzle: Node3D
 
 var _model: Node3D
@@ -79,7 +80,9 @@ func _physics_process(delta: float) -> void:
 		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN): dir.z += 1
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT): dir.x -= 1
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT): dir.x += 1
-	dir = dir.normalized()
+		dir += touch_move
+	if dir.length() > 1.0:
+		dir = dir.normalized()
 	velocity.x = dir.x * speed
 	velocity.z = dir.z * speed
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 20.0 * delta

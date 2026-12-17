@@ -64,6 +64,11 @@ var banner: Label
 var banner_t := 0.0
 var damage_rect: ColorRect
 var crosshair: Control
+var touch: TouchControls
+var touch_mode := false
+var keys_label: Label
+var rotate_hint: Control
+var _touch_aim_t := 0.0
 var start_panel: Control
 var quiz_panel: Control
 var quiz_title: Label
@@ -622,6 +627,7 @@ func _build_ui() -> void:
 	ammo_label.offset_top = -64
 	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var keys := _label("이동 WASD · 조준 마우스 · 발사 클릭 · 재장전 R · 멈춤 Esc · 확대 휠", 16, hud, Color(1, 1, 1, 0.7))
+	keys_label = keys
 	keys.anchor_left = 1
 	keys.anchor_right = 1
 	keys.anchor_top = 1
@@ -649,6 +655,36 @@ func _build_ui() -> void:
 		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			crosshair.draw_line(d * 6, d * 20, c, 2.5, true))
 	hud.add_child(crosshair)
+
+	# 휴대폰·태블릿 터치 조작 (터치가 감지되면 켜진다)
+	touch = TouchControls.new()
+	touch.font = bold
+	touch.visible = false
+	hud.add_child(touch)
+	touch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	touch.shoot.connect(func(p: Vector2):
+		if _can_act():
+			player.aim_point = _ground_point(p)
+			_touch_aim_t = 0.8
+			_shoot(p))
+	touch.reload_pressed.connect(func():
+		if _can_act() and mag < MAG_SIZE:
+			_open_quiz("reload"))
+	touch.pause_pressed.connect(_toggle_pause)
+
+	# 세로 화면이면 가로로 돌려 달라는 안내
+	var rh := ColorRect.new()
+	rh.color = Color(0.06, 0.07, 0.12, 0.96)
+	rh.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rh.visible = false
+	var rl := _label("휴대폰을 가로로 돌려 주세요", 40, rh, Color.WHITE, true)
+	rl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rotate_hint = rh
+	if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") or "--touch" in OS.get_cmdline_user_args():
+		_enable_touch.call_deferred()
 
 	_build_quiz()
 	_build_start()
@@ -1062,13 +1098,28 @@ func _on_quiz_continue() -> void:
 
 # ---------- 입력 · 사격 ----------
 
+func _input(event: InputEvent) -> void:
+	if not touch_mode and (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		_enable_touch()
+
+
+func _enable_touch() -> void:
+	touch_mode = true
+	touch.visible = true
+	crosshair.visible = false
+	keys_label.text = "이동: 왼쪽을 누르고 끌기 · 발사: 좀비를 톡 · 장전 버튼"
+	if rotate_hint.get_parent() == null:
+		ui.add_child(rotate_hint)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_ESCAPE and playing and not quiz_panel.visible:
 			_toggle_pause()
 		elif event.physical_keycode == KEY_R and _can_act() and mag < MAG_SIZE:
 			_open_quiz("reload")
-	if event is InputEventMouseButton and event.pressed:
+	# 터치로 만들어진 가짜 마우스 클릭은 쏘지 않는다 (터치 조작이 따로 처리)
+	if event is InputEventMouseButton and event.pressed and event.device != InputEvent.DEVICE_ID_EMULATION:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom = clampf(zoom - 0.08, 0.8, 2.0)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -1217,6 +1268,12 @@ func _float_text(pos: Vector3, text: String, c: Color) -> void:
 func _process(delta: float) -> void:
 	var mouse := get_viewport().get_mouse_position()
 	crosshair.position = mouse
+	if touch_mode:
+		touch.active = _can_act()
+		if not touch.active:
+			player.touch_move = Vector3.ZERO
+		var vs := get_viewport().get_visible_rect().size
+		rotate_hint.visible = vs.y > vs.x
 	crosshair.queue_redraw()
 	if banner_t > 0:
 		banner_t -= delta
@@ -1230,7 +1287,12 @@ func _process(delta: float) -> void:
 	if playing:
 		run_time += delta
 		fire_lock = maxf(0, fire_lock - delta)
-		if not demo:
+		if touch_mode:
+			_touch_aim_t = maxf(0, _touch_aim_t - delta)
+			player.touch_move = Vector3(touch.move.x, 0, touch.move.y)
+			if touch.move != Vector2.ZERO and _touch_aim_t <= 0:
+				player.aim_point = player.global_position + player.touch_move.normalized() * 3
+		elif not demo:
 			player.aim_point = _ground_point(mouse)
 	shake = move_toward(shake, 0, delta * 2)
 	_update_camera(delta)
